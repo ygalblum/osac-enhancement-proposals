@@ -30,7 +30,8 @@ controls. [User]
   MaaS Hub. If they leave the link unset, the spoke stays unverified until
   they select a MaaS Hub. [User]
 - Cloud Provider Admins can see MaaS Hub and spoke registration outcomes
-  through the UI, CLI, and API.
+  through the UI, CLI, and API, including which installation capability is
+  missing when a gap is reported.
 - MaaS Hub and spoke details are visible only to Cloud Provider Admins. [User]
 - Imported workload clusters are recorded as shared provider capacity.
   [Post-merge PR comment](https://github.com/osac-project/enhancement-proposals/pull/392#discussion_r4318280278)

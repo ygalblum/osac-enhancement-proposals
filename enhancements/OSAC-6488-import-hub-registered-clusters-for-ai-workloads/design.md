@@ -45,7 +45,8 @@ flowchart LR
    its MaaS Hub now or link it later. Fulfillment looks up the spoke
    through the selected MaaS Hub with that hub's credentials.
 3. Create persists the registration and returns a generated ID with
-   `Unknown` conditions. Fulfillment verifies the registration
+   `Available`, `Unreachable`, and `CapabilityMissing` initialized to
+   `Unknown`. Fulfillment verifies the registration
    asynchronously and reports the result through Get and List.
    Registration performs no provisioning, creates no operator or target
    cluster CRDs, and makes no changes to ACM registration or policies.
@@ -71,8 +72,8 @@ Create ignores supplied status, a masked Update targeting status returns
 | IC-2 · Get and List | `WorkloadClusters.Get` or `GET /{id}` returns one registration by ID. `WorkloadClusters.List` or `GET` on the collection returns registrations in the `shared` tenant with CEL filtering and pagination. |
 | IC-3 · Update | `WorkloadClusters.Update` or `PATCH /{id}` changes labels, MaaS namespace, or AI Grid spoke role. An unlinked spoke can select a MaaS Hub once. First assignment checks ACM identity uniqueness and uses the resource version to prevent races. A conflicting write returns `Aborted`. |
 | IC-4 · Delete | Disconnect is deferred. Fulfillment explicitly denies Delete, including for admins, with `PermissionDenied`. |
-| IC-5 · CLI | With `osac login --private`, the `create`, `get`, `describe`, and `edit` commands for `workload-cluster` call the private service. |
-| IC-6 · Admin UI | Use the private service through the existing Connect proxy, forwarding the caller's identity as for External IP Pools. Offer type-specific fields and a MaaS Hub selector with a **This cluster** option for dual-type registrations during Create and first assignment. Show `Available` in the list and both conditions with reasons and messages in details. |
+| IC-5 · CLI | With `osac login --private`, the `create`, `get`, `describe`, and `edit` commands for `workload-cluster` call the private service. `describe` shows the conditions and their reasons. |
+| IC-6 · Admin UI | Use the private service through the existing Connect proxy, forwarding the caller's identity as for External IP Pools. Offer type-specific fields and a MaaS Hub selector with a **This cluster** option for dual-type registrations during Create and first assignment. Show `Available` in the list and all three conditions with reasons and messages in details. |
 | IC-7 · Placement data | List can filter by MaaS spoke type, selected MaaS Hub, AI Grid role, and `Available=True`. An inference query selects inference and combined roles. It excludes unlinked spokes and hub-only records. List returns observation timestamps for the consumer to evaluate freshness. |
 
 ### Registration fields
@@ -121,19 +122,33 @@ hub affects only records that rely on that hub's watch. A hub's own
 watch runs independently of any spoke role on the same record. A
 self-selected spoke uses that watch for its ManagedCluster lookup.
 
-`HubReachable` becomes `True` when every applicable watch is usable.
+`Unreachable` is `True` when any access check required by a declared
+WorkloadCluster type fails, `False` when every required check passes, and
+`Unknown` while a required check is pending and no failure has been
+observed. MaaS Hub and spoke roles use their applicable watches for these
+checks.
+
 For a hub role, `Available=True` requires a usable watch on that hub.
 For a spoke role, it requires a usable watch on the selected hub and
 an accepted and available ManagedCluster with a valid stable identity.
 For dual-type records both roles must pass. An observed failure takes
-precedence over a pending check. These conditions describe registration.
-AI operator, GPU, and policy readiness are outside this increment.
+precedence over a pending check.
+
+`CapabilityMissing` reports installation gaps independently of `Available`
+and `Unreachable`. It is `True` when an assessment confirms that a required
+capability is missing, `False` when the assessment confirms that all
+applicable capabilities are present, and `Unknown` when the assessment is
+pending or inconclusive. For `True`, `reason` is a stable, machine-readable
+code that identifies the missing capability. The optional `message` can
+provide human-readable details. This increment defines the reporting
+contract. AI operator, GPU, and policy readiness checks are outside its
+scope.
 
 | Reason | When the admin sees it |
 |---|---|
 | `ValidationSucceeded` | All applicable registration checks passed. |
-| `MaasHubUnassigned` | The spoke has no selected hub and any applicable hub-role check passed. Both conditions stay `Unknown`. |
-| `HubUnreachable` | An applicable hub registration, credential, or synchronized watch is unavailable. Both conditions are `False`, and a missing ManagedCluster is never inferred from this state. |
+| `MaasHubUnassigned` | The spoke has no selected hub and any applicable hub-role check passed. `Available` and `Unreachable` stay `Unknown`. |
+| `Unreachable` | A required access check fails, such as when a MaaS Hub registration, credential, or watch is unavailable. `Unreachable` is `True` and `Available` is `False`. A failed MaaS watch does not establish that a ManagedCluster is missing. |
 | `ManagedClusterNotFound` | The selected hub's synchronized watch has no matching ManagedCluster. `Available` is `False`. |
 | `ManagedClusterNotAccepted` or `ManagedClusterUnavailable` | The matching ManagedCluster does not report `HubAcceptedManagedCluster=True` or `ManagedClusterConditionAvailable=True`, respectively. `Available` is `False`. |
 | `ClusterIdentityMissing` or `ClusterIdentityMismatch` | The `id.k8s.io` identity claim is empty or missing, or differs from the stored claim. `Available` is `False`. |

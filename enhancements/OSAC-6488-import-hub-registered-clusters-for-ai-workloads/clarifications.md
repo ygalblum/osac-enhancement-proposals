@@ -203,3 +203,15 @@ A registration with both MaaS Hub and spoke types can explicitly select
 itself as its MaaS Hub on Create or first assignment. Its spoke role uses
 the same watch as its hub role. An omitted selection stays unassigned.
 [Design review](https://github.com/osac-project/enhancement-proposals/pull/563#discussion_r4738973610)
+
+### Decision (D15) — Missing installation capabilities
+
+`CapabilityMissing` reports a confirmed gap in a WorkloadCluster's
+installation. Its `reason` identifies the missing capability. Registration
+availability and reachability have their own conditions. [User]
+
+### Decision (D16) — WorkloadCluster reachability
+
+`Unreachable` reports a failed access check for any WorkloadCluster type.
+MaaS Hub and spoke roles assess access through their applicable watches.
+[User]
